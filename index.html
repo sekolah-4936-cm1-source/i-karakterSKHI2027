@@ -528,6 +528,59 @@
       }
     }
 
+    async function syncSettingsToCloud() {
+      if (!appState.school.gasUrl || !appState.school.gasUrl.startsWith('https://')) return;
+      try {
+        await fetch(appState.school.gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveSettings',
+            settings: {
+              school: {
+                name: appState.school.name,
+                shortName: appState.school.shortName,
+                code: appState.school.code,
+                address: appState.school.address,
+                tagline: appState.school.tagline,
+                adminPassword: appState.school.adminPassword,
+                gasUrl: appState.school.gasUrl
+              },
+              teachers: appState.teachers,
+              classes: appState.classes
+            }
+          })
+        });
+      } catch (err) {
+        console.warn('Gagal menyegerak tetapan ke Cloud:', err);
+      }
+    }
+
+    async function loadSettingsFromCloud() {
+      if (!appState.school.gasUrl || !appState.school.gasUrl.startsWith('https://')) return;
+      try {
+        const url = appState.school.gasUrl + (appState.school.gasUrl.includes('?') ? '&' : '?') + 'action=getSettings';
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.status === 'ok' && data.settings) {
+          if (Array.isArray(data.settings.teachers) && data.settings.teachers.length > 0) {
+            appState.teachers = data.settings.teachers;
+          }
+          if (Array.isArray(data.settings.classes) && data.settings.classes.length > 0) {
+            appState.classes = data.settings.classes;
+          }
+          if (data.settings.school) {
+            appState.school = { ...appState.school, ...data.settings.school };
+          }
+          saveState();
+          render();
+        }
+      } catch (err) {
+        console.warn('Gagal memuat turun tetapan dari Cloud:', err);
+      }
+    }
+
     // =========================================================================
     // 4. UTILITIES (Toast, Confirm Modal, Date Formatting, Hex Code)
     // =========================================================================
@@ -1882,6 +1935,7 @@
         appState.school.adminPassword = fd.get('adminPassword').trim() || 'admin123';
         appState.school.gasUrl = (fd.get('gasUrl') || '').trim();
         saveState();
+        syncSettingsToCloud();
         showToast('Profil sekolah & tetapan Cloud berjaya dikemaskini.', 'success');
         render();
       });
@@ -1913,7 +1967,8 @@
         if (!name) return;
         appState.teachers.push(name);
         saveState();
-        showToast('Guru baharu ditambah.', 'success');
+        syncSettingsToCloud();
+        showToast('Guru baharu ditambah & disegerak ke Cloud.', 'success');
         render();
       });
       document.querySelectorAll('[data-remove-teacher]').forEach(btn => {
@@ -1921,6 +1976,7 @@
           const idx = parseInt(btn.getAttribute('data-remove-teacher'), 10);
           appState.teachers.splice(idx, 1);
           saveState();
+          syncSettingsToCloud();
           render();
         });
       });
@@ -1932,7 +1988,8 @@
         if (!name) return;
         appState.classes.push(name);
         saveState();
-        showToast('Kelas baharu ditambah.', 'success');
+        syncSettingsToCloud();
+        showToast('Kelas baharu ditambah & disegerak ke Cloud.', 'success');
         render();
       });
       document.querySelectorAll('[data-remove-class]').forEach(btn => {
@@ -1940,6 +1997,7 @@
           const idx = parseInt(btn.getAttribute('data-remove-class'), 10);
           appState.classes.splice(idx, 1);
           saveState();
+          syncSettingsToCloud();
           render();
         });
       });
@@ -1947,6 +2005,7 @@
 
     // Boot App
     render();
+    loadSettingsFromCloud();
   </script>
 </body>
 </html>
